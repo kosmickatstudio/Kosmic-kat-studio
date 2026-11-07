@@ -518,7 +518,9 @@
   }
 
   /* ───────────── media uploads ───────────── */
-  const UP_STALL=30000,UP_START=12000;
+  // Generous on purpose: on weak mobile data the first bytes can take well over 12s,
+  // and a too-short start timeout aborted every route in turn so nothing ever uploaded.
+  const UP_STALL=45000,UP_START=30000;
   function upProgress(item,p){
     item.progress=p;
     const el=document.querySelector(`[data-up="${item.id}"]`);
@@ -580,14 +582,21 @@
   }
   // Shrink big phone photos so uploads finish quickly on mobile data.
   async function shrinkImage(file){
-    if(!/^image\/(jpe?g|png|webp)$/i.test(file.type)||file.size<1.2*1024*1024)return file;
+    if(!/^image\/(jpe?g|png|webp)$/i.test(file.type)||file.size<350*1024)return file;
     try{
-      const bm=await createImageBitmap(file);
-      const sc=Math.min(1,2048/Math.max(bm.width,bm.height));
-      const c=document.createElement("canvas");c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);
-      c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
-      const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.88));
-      if(blob&&blob.size<file.size)return new File([blob],(file.name||"image").replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});
+      const bm=await Promise.race([createImageBitmap(file),new Promise((_,r)=>setTimeout(()=>r(new Error("decode stalled")),15000))]);
+      let best=file;
+      // Step down until it's small enough for a slow connection (~500KB), keeping the smallest result.
+      for(const [dim,q] of [[1600,0.85],[1280,0.8],[1024,0.75]]){
+        const sc=Math.min(1,dim/Math.max(bm.width,bm.height));
+        const c=document.createElement("canvas");c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);
+        c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+        const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",q));
+        if(blob&&blob.size<best.size)best=new File([blob],(file.name||"image").replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});
+        if(best.size<=500*1024)break;
+      }
+      try{bm.close&&bm.close()}catch(_){}
+      return best;
     }catch(_){}
     return file;
   }
