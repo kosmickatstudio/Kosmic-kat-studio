@@ -611,7 +611,12 @@
       try{return await fn(file,item)}
       catch(e){if(item.cancelled)throw e;if(!/^No (EvoLink|fal) key$/.test(e.message))errs.push(name+": "+(e.message||e))}
     }
-    throw new Error(errs.join("; ")||"No upload route available");
+    const all=errs.join("; ");
+    const hints=[];
+    if(/Exhausted balance|User is locked/i.test(all))hints.push("Your fal.ai balance is empty — top up at fal.ai/dashboard/billing");
+    if(!getKey())hints.push("No EvoLink key is saved (Settings → EvoLink); adding one gives uploads a route that doesn't use fal or Firebase");
+    if(/Storage upload stalled/i.test(all))hints.push("Firebase Storage didn't respond (weak connection or storage rules)");
+    throw new Error(hints.length?hints.join(". ")+".":(all||"No upload route available"));
   }
   function findInput(key){return route().inputs.find(i=>i.key===key)}
   function addMedia(key,item){
