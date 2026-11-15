@@ -69,7 +69,21 @@
   });
   const AR_FLUX3=["16:9","9:16","1:1","4:3","3:4","21:9"];
   const FLUX3={dur:[5,20],q:["720p","1080p"],dq:"720p",ar:AR_FLUX3,dar:"16:9",audio:"seed",pmax:4000,fal:true};
+  const AR_MM3=["16:9","9:16","1:1","4:3","3:4","21:9"];
+  const MM3={dur:[4,15],q:["768p","2k"],dq:"768p",pmax:7000};
   const MODELS=[
+    {id:"minimax-h3",name:"MiniMax H3",sub:"New · MiniMax Hailuo · audio · 768p or 2K · 4–15s",family:"MiniMax",routes:{
+      text:{...MM3,model:"minimax-h3-text-to-video",ar:AR_MM3,dar:"16:9",inputs:[],hint:"Describe the video you want…"},
+      image:{...MM3,model:"minimax-h3-image-to-video",inputs:[
+        {key:"image_start",kind:"image",single:true,label:"First frame",hint:"JPG/PNG/WebP · ≤10MB",min:1,max:1,fmt:IMG_SEED,maxMB:10},
+        {key:"image_end",kind:"image",single:true,label:"Last frame (optional)",hint:"JPG/PNG/WebP · ≤10MB",min:0,max:1,fmt:IMG_SEED,maxMB:10}],
+        hint:"Describe how the image should move…"},
+      reference:{...MM3,model:"minimax-h3-reference-to-video",ar:["adaptive",...AR_MM3],dar:"adaptive",anyInput:true,inputs:[
+        imgIn(9,30,{label:"Reference images",hint:"Up to 9 · JPG/PNG/WebP"}),
+        {key:"video_urls",kind:"video",label:"Reference videos",hint:"Up to 3 · reference seconds are billed too",min:0,max:3,fmt:VID_FMT,maxMB:200},
+        {key:"audio_urls",kind:"audio",label:"Reference audio",hint:"Up to 3 · wav/mp3",min:0,max:3,fmt:AUD_FMT,maxMB:15}],
+        hint:"Describe the scene and how your references should appear…"}
+    }},
     {id:"flux-3-max",name:"FLUX 3 Max",sub:"New · Black Forest Labs · fal.ai · audio · 5–20s",family:"FLUX",routes:{
       text:{...FLUX3,model:"blackforestlabs/flux-3-max/text-to-video",inputs:[],hint:"Describe the video you want…"},
       image:{...FLUX3,model:"blackforestlabs/flux-3-max/image-to-video",inputs:[
@@ -693,6 +707,7 @@
   }
 
   /* ───────────── view builders ───────────── */
+  const qLabel=v=>v==='4k'?'4K':v==='2k'?'2K':v;
   function chips(field,values,selected,labelFn,disabled){
     return values.map(v=>`<button class="kv-chip kv-glow${v===selected?" on":""}" data-act="set" data-f="${field}" data-v="${esc(v)}"${disabled?" disabled":""}>${esc(labelFn?labelFn(v):v)}</button>`).join("");
   }
@@ -750,7 +765,7 @@
         <div class="kv-hint">${lo}–${hi} seconds${r.auto?" · Auto lets the model choose (billed by actual length)":""}</div>`);
     }
     rows.push(`<div class="kv-lab"><span>Quality</span>${draftOn?"<small>Draft locks 480p</small>":""}</div>
-      <div class="kv-chips">${chips("quality",r.q,draftOn?"480p":K.quality,v=>v==="4k"?"4K":v,draftOn)}</div>`);
+      <div class="kv-chips">${chips("quality",r.q,draftOn?"480p":K.quality,qLabel,draftOn)}</div>`);
     if(r.ar&&r.ar.length>1)rows.push(`<div class="kv-lab"><span>Aspect ratio</span></div>
       <div class="kv-chips">${chips("aspect",r.ar,K.aspect,v=>v==="adaptive"?"Auto":v==="keep_ratio"?"Keep":v)}</div>`);
     const toggles=[];
@@ -763,23 +778,36 @@
     rows.push(toggles.map(t=>`<label class="kv-toggle"><span class="kv-ttxt"><b>${esc(t[1])}</b><small>${esc(t[3])}</small></span><input type="checkbox" class="kv-sw" role="switch" data-f="${t[0]}" ${t[2]?"checked":""}></label>`).join(""));
     return rows.join("");
   }
+  // Official marks come from the same MODEL_LOGOS registry the image/LLM pickers use.
+  // MiniMax has no verified, safely-licensed mark in that registry, so it gets an honest monogram.
+  function modelLogo(x,size){
+    const key=x.family==="FLUX"?"blackforestlabs":x.family==="Seedance"?"seedfamily":x.family==="Kling"?"kling":"";
+    try{
+      if(key&&typeof modelBadgeHtml==="function")return modelBadgeHtml(key,size);
+    }catch(_){}
+    return`<div class="model-badge mono kv-mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px">${esc(x.family==="MiniMax"?"MM":(x.name||"?").slice(0,2))}</div>`;
+  }
   function sheetBodyHTML(){
     const m=cur(),r=route();
     const modes=Object.keys(m.routes);
     return`<div class="kv-lab"><span>Model</span></div>
-      <div class="kv-models">${MODELS.map(x=>`<button class="kv-model kv-glow${x.id===K.model?" on":""}" data-act="model" data-v="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.sub)}</small>${kvModelPrice(x)?`<small class="kv-price">${esc(kvModelPrice(x))}</small>`:""}</button>`).join("")}</div>
+      <div class="kv-models">${MODELS.map(x=>`<button class="kv-model kv-glow${x.id===K.model?" on":""}" data-act="model" data-v="${x.id}"><span class="kv-mhead">${modelLogo(x,26)}<b>${esc(x.name)}</b></span><small>${esc(x.sub)}</small>${kvModelPrice(x)?`<small class="kv-price">${esc(kvModelPrice(x))}</small>`:""}</button>`).join("")}</div>
       <div class="kv-seg">${modes.map(x=>`<button class="${x===K.mode?"on":""}" data-act="mode" data-v="${x}">${MODE_LABEL[x]||x}</button>`).join("")}</div>
       ${mediaHTML()}
       <div class="kv-card" id="kvSettings">${settingsHTML()}</div>
+      <div class="kv-card" id="kvCalc">${kvCalcHTML()}</div>
       ${r.neg?`<div class="kv-card"><div class="kv-lab"><span>Negative prompt</span></div>
         <textarea class="kv-ta" data-f="negative" rows="2" placeholder="What to avoid (optional)">${esc(K.negative)}</textarea></div>`:""}`;
   }
-  /* ───────────── price estimates (EvoLink / fal.ai list rates, Oct 2026) ───────────── */
-  // USD per OUTPUT second. Estimates only — the real charge is read back from the
-  // API after generation and shown on the finished card. Rates marked approx are
-  // derived (promo ended / not published per resolution).
+  /* ───────────── price calculator (EvoLink / fal.ai list rates, Nov 2026) ───────────── */
+  // USD per OUTPUT second, per model + resolution. Estimates only — the real charge is read
+  // back from the API after generation. approx = derived / promo / input-length unknown.
   const KV_PRICE={
+    "minimax-h3":{r:{"768p":.076,"2k":.124},refBilled:true}, // EvoLink: same rate on all routes; reference-video seconds are added to billed time
     "seedance-2.5":{r:{"480p":.138,"720p":.296,"1080p":.739},v:{"480p":.084,"720p":.180,"1080p":.450}},
+    // EvoLink lists only a single "from" rate for these two (no per-resolution breakdown) — shown as approximate
+    "seedance-1.5-pro":{r:{"480p":.0262,"720p":.0262,"1080p":.0262},approx:true},
+    "seedance-1.0-fast":{r:{"480p":.0132,"720p":.0132,"1080p":.0132},approx:true},
     "seedance-2.0":{r:{"480p":.093,"720p":.199,"1080p":.497,"4k":1.013},v:{"480p":.057,"720p":.121,"1080p":.302,"4k":.626}},
     "seedance-2.0-fast":{r:{"480p":.074,"720p":.159},v:{"480p":.045,"720p":.095},approx:true},
     "seedance-2.0-mini":{r:{"480p":.0475,"720p":.10},v:{"480p":.030,"720p":.0625},approx:true},
@@ -790,7 +818,7 @@
   };
   function kvRate(mid,mode,q,sound){
     const p=KV_PRICE[mid];if(!p)return null;
-    if(p.fx){ // FLUX 3 Max on fal.ai — launch promo ends Nov 7 2026
+    if(p.fx){ // FLUX 3 Max on fal.ai — launch promo ended Nov 7 2026
       const promo=Date.now()<Date.UTC(2026,10,8);
       const t={"720p":[.0425,.17],"1080p":[.0725,.29]}[q];if(!t)return null;
       return{rate:t[promo?0:1],approx:promo,mult:1};
@@ -800,29 +828,71 @@
     else if(mode==="reference"||mode==="edit"||mode==="extend"){
       rate=(p.v&&p.v[q])||(p.r&&p.r[q]);if(rate==null)return null;
       if(p.v&&p.v[q]){mult=2;approx=true} // billed on input + output seconds (input length unknown → assume equal)
+      if(p.refBilled&&mode==="reference")approx=true; // reference-video seconds are added on top
     }else{rate=p.r&&p.r[q];if(rate==null)return null}
     return{rate:rate*mult,approx:approx||mult!==1,mult};
+  }
+  // One place that applies every price modifier, so the card, the summary and the table agree.
+  function kvUnit(q){
+    const r=route(),m=cur();
+    const x=kvRate(m.id,K.mode,q,K.sound);if(!x)return null;
+    const relax=(r.relax&&K.relaxed)?1.1:1;
+    return{rate:x.rate*relax,approx:x.approx||relax!==1};
   }
   function kvEstimate(){
     const r=route(),m=cur();
     if(r.kind==="final"){const x=kvRate(m.id,"text","1080p");return x?{perSec:x.rate,approx:true}:null}
     const q=(r.draft&&K.draft)?"480p":K.quality;
-    const x=kvRate(m.id,K.mode,q,K.sound);
+    const x=kvUnit(q);
     if(!x)return null;
     const known=!r.fixedDur&&!(r.auto&&K.durAuto)&&K.duration>0;
     return{perSec:x.rate,total:known?x.rate*K.duration:null,approx:x.approx};
   }
   const kvMoney=u=>u<0.1?"$"+u.toFixed(3):"$"+u.toFixed(2);
+  const kvRateFmt=u=>u<1?"$"+u.toFixed(3):"$"+u.toFixed(2); // per-second rates keep 3 decimals
   function kvPriceText(){
     const e=kvEstimate();if(!e)return"";
     return e.total!=null?`${e.approx?"≈":""}${kvMoney(e.total)}`:`${e.approx?"≈":""}${kvMoney(e.perSec)}/s`;
   }
   function kvModelPrice(x){
-    // "from" rate at the model's default quality for its text route
-    const r=x.routes.text||Object.values(x.routes)[0];
-    const v=kvRate(x.id,"text",r&&r.dq,false);
-    return v?`${v.approx?"≈":""}${kvMoney(v.rate)}/s · ${r.dq==="4k"?"4K":r.dq}`:"";
+    // range across the text route's resolutions — computed from the rate table, nothing hardcoded per card
+    const r=x.routes.text||Object.values(x.routes)[0];if(!r)return"";
+    const rates=(r.q||[]).map(q=>kvRate(x.id,"text",q,false)).filter(Boolean);
+    if(!rates.length)return"";
+    const lo=Math.min(...rates.map(v=>v.rate)),hi=Math.max(...rates.map(v=>v.rate));
+    const ap=rates.some(v=>v.approx)?"≈":"";
+    return lo===hi?`${ap}${kvRateFmt(lo)}/s`:`${ap}${kvRateFmt(lo)}–${kvRateFmt(hi).replace("$","")}/s`;
   }
+  // Duration columns for the calculator: both ends, evenly spaced steps, and the current pick.
+  function kvCalcDurations(r){
+    const lo=r.dur[0],hi=r.dur[1],set=new Set([lo,hi,clamp(K.duration,lo,hi)]);
+    for(let i=1;i<=3;i++)set.add(Math.round(lo+(hi-lo)*i/4));
+    let a=[...set].sort((x,y)=>x-y);
+    while(a.length>6){ // keep the ends and the current pick; drop the interior value nearest a neighbour
+      const keep=new Set([lo,hi,clamp(K.duration,lo,hi)]);
+      const i=a.findIndex((v,j)=>j>0&&j<a.length-1&&!keep.has(v));
+      if(i<0)break;a.splice(i,1);
+    }
+    return a;
+  }
+  function kvCalcHTML(){
+    const r=route(),m=cur();
+    if(r.kind==="final"||r.fixedDur)return"";
+    const durs=kvCalcDurations(r),draftOn=!!(r.draft&&K.draft);
+    const qs=draftOn?["480p"]:r.q;
+    const q0=draftOn?"480p":K.quality;
+    const rows=qs.map(q=>{
+      const u=kvUnit(q);
+      if(!u)return"";
+      return`<tr><th scope="row">${esc(qLabel(q))}<small>${u.approx?"≈":""}${kvRateFmt(u.rate)}/s</small></th>${durs.map(d=>{
+        const on=q===q0&&d===clamp(K.duration,r.dur[0],r.dur[1])&&!(r.auto&&K.durAuto);
+        return`<td><button class="kv-cc${on?" on":""}" data-act="calc" data-q="${esc(q)}" data-d="${d}" aria-label="${esc(qLabel(q))} ${d} seconds">${u.approx?"≈":""}${kvMoney(u.rate*d)}</button></td>`}).join("")}</tr>`}).join("");
+    if(!rows.replace(/\s/g,""))return"";
+    return`<div class="kv-lab"><span>Cost calculator</span><small>${esc(m.name)} · ${esc(MODE_LABEL[K.mode]||K.mode)}</small></div>
+      <div class="kv-calcwrap"><table class="kv-calc"><thead><tr><th></th>${durs.map(d=>`<th scope="col">${d}s</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="kv-hint">Resolution × length, from the model's list rate per output second. Tap a cell to apply it.${(r.relax&&K.relaxed)?" Includes the 1.1× relaxed-filter surcharge.":""}${KV_PRICE[m.id]&&KV_PRICE[m.id].refBilled&&K.mode==="reference"?" Reference-video seconds are billed on top.":""}</div>`;
+  }
+  function refreshCalc(){const c=$("kvCalc");if(c)c.innerHTML=kvCalcHTML()}
   function summaryText(){
     const r=route(),m=cur();
     if(r.kind==="final"){const pt=kvPriceText();return`${m.name} · Draft → 1080p${K.finalSource?" · draft selected":""}${pt?` · ${pt}`:""}`}
@@ -830,7 +900,7 @@
     const q=(r.draft&&K.draft)?"480p":K.quality;
     const n=r.inputs.reduce((a,i)=>a+mediaList(i.key).length,0);
     const pt=kvPriceText();
-    return`${m.name} · ${MODE_LABEL[K.mode]||K.mode} · ${dur} · ${q==="4k"?"4K":q}${n?` · ${n} ref${n>1?"s":""}`:""}${pt?` · ${pt}`:""}`;
+    return`${m.name} · ${MODE_LABEL[K.mode]||K.mode} · ${dur} · ${qLabel(q)}${n?` · ${n} ref${n>1?"s":""}`:""}${pt?` · ${pt}`:""}`;
   }
   function userHTML(m){
     const media=(m.media||[]).map(x=>thumb(x)).join("");
@@ -1111,6 +1181,10 @@
       case"mode":K.mode=v;normalize();saveForm();refreshSheet();refreshSummary();{const ta=$("kvPrompt");if(ta)ta.placeholder=route().hint||""}break;
       case"set":K[t.dataset.f]=v;saveForm();refreshSheet();refreshSummary();break;
       case"pickdraft":{const j=findJob(t.dataset.id);if(j){K.finalSource=j.taskId;refreshSheet();refreshSummary()}break}
+      case"calc":{const r=route(),q=t.dataset.q,d=Number(t.dataset.d);
+        if(r.q.includes(q))K.quality=q;
+        K.durAuto=false;K.duration=clamp(d,r.dur[0],r.dur[1]);
+        normalize();saveForm();refreshSheet();refreshSummary();break}
       case"auto":K.durAuto=!K.durAuto;saveForm();refreshSheet();refreshSummary();break;
       case"pick":{const inp=document.querySelector(`input[data-file="${t.dataset.key}"]`);inp&&inp.click();break}
       case"lib":openLibrary(t.dataset.key);break;
@@ -1153,7 +1227,7 @@
       const lo=Number(t.min),hi=Number(t.max);
       t.style.setProperty("--kvf",Math.round((K.duration-lo)/Math.max(1,hi-lo)*100)+"%");
       const d=$("kvDurVal");if(d)d.textContent=K.duration+"s";
-      refreshSummary();
+      refreshSummary();refreshCalc();
     }else return;
     clearTimeout(formTimer);formTimer=setTimeout(saveForm,400);
   }
@@ -1168,7 +1242,7 @@
       if(f==="web"&&t.checked)K.relaxed=false;
       normalize();saveForm();
       const s=$("kvSettings");if(s)s.innerHTML=settingsHTML();
-      refreshSummary();
+      refreshSummary();refreshCalc();
     }
   }
   function onKeydown(e){
@@ -1265,12 +1339,32 @@
 .kv-chip{border:1px solid var(--glass-brd,rgba(61,31,122,.14));background:rgba(98,64,176,.08);color:var(--textm,#5a4880);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer}
 .kv-chip.on{background:linear-gradient(135deg,#6240b0,#3d1f7a);color:#fff;border-color:transparent}
 .kv-dur{flex-wrap:nowrap;padding:3px 0;isolation:isolate}
-.kv-range{-webkit-appearance:none!important;appearance:none!important;flex:1;min-width:0;height:34px;margin:0;padding:0;background:transparent!important;outline:0;--kvf:0%;touch-action:pan-y}
-.kv-range::-webkit-slider-runnable-track{height:8px;border-radius:99px;border:0!important;background:linear-gradient(90deg,#6240b0 0,#5ed2e1 var(--kvf),rgba(98,64,176,.18) var(--kvf))!important}
-.kv-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff!important;border:3px solid #6240b0!important;box-shadow:0 2px 10px rgba(98,64,176,.5)!important}
-.kv-range::-moz-range-track{height:8px;border-radius:99px;background:rgba(98,64,176,.18)}
-.kv-range::-moz-range-progress{height:8px;border-radius:99px;background:linear-gradient(90deg,#6240b0,#5ed2e1)}
-.kv-range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #6240b0}
+.kv-range{-webkit-appearance:none!important;appearance:none!important;flex:1;min-width:0;height:44px;margin:0;padding:0;background:transparent!important;outline:0;--kvf:0%;touch-action:pan-y}
+.kv-range::-webkit-slider-runnable-track{height:10px;border-radius:99px;border:0!important;background:linear-gradient(90deg,transparent var(--kvf),var(--lav2,#d8ccf5) var(--kvf)),linear-gradient(90deg,#ff4fb8,#ffb347,#f5f545,#4dff9e,#4fd8ff,#6a7cff,#c04fff)!important;box-shadow:inset 0 1px 2px rgba(61,31,122,.25),0 0 14px rgba(106,124,255,.25)}
+.kv-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:46px;height:42px;margin-top:-16px;border:0!important;border-radius:0!important;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2044%2040'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ff9ad5'/%3E%3Cstop%20offset='1'%20stop-color='%238a6cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M5%2017%20L8%202%20L20%2010%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M39%2017%20L36%202%20L24%2010%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M8.5%208%20L10%2014%20L15%2011%20Z'%20fill='%23ffd1ea'/%3E%3Cpath%20d='M35.5%208%20L34%2014%20L29%2011%20Z'%20fill='%23ffd1ea'/%3E%3Cellipse%20cx='22'%20cy='24'%20rx='17'%20ry='14'%20fill='%23fff'%20stroke='url(%23g)'%20stroke-width='2.4'/%3E%3Cellipse%20cx='15.5'%20cy='23'%20rx='2.6'%20ry='3.4'%20fill='%233d1f7a'/%3E%3Cellipse%20cx='28.5'%20cy='23'%20rx='2.6'%20ry='3.4'%20fill='%233d1f7a'/%3E%3Ccircle%20cx='16.3'%20cy='21.8'%20r='1'%20fill='%23fff'/%3E%3Ccircle%20cx='29.3'%20cy='21.8'%20r='1'%20fill='%23fff'/%3E%3Cpath%20d='M20%2028%20L24%2028%20L22%2030.4%20Z'%20fill='%23ff6fb5'/%3E%3Cpath%20d='M22%2030.4%20Q20%2033.5%2017.5%2032.2%20M22%2030.4%20Q24%2033.5%2026.5%2032.2'%20fill='none'%20stroke='%233d1f7a'%20stroke-width='1.4'%20stroke-linecap='round'/%3E%3Cpath%20d='M10%2027%20L3%2025.5%20M10%2029.5%20L3%2030.5%20M34%2027%20L41%2025.5%20M34%2029.5%20L41%2030.5'%20stroke='%238a6cff'%20stroke-width='1.2'%20stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat!important;box-shadow:none!important;filter:drop-shadow(0 4px 6px rgba(98,64,176,.5));transition:transform .15s ease}
+.kv-range:active::-webkit-slider-thumb{transform:scale(1.14) rotate(-7deg)}
+.kv-range::-moz-range-track{height:10px;border-radius:99px;background:var(--lav2,#d8ccf5)}
+.kv-range::-moz-range-progress{height:10px;border-radius:99px;background:linear-gradient(90deg,#ff4fb8,#ffb347,#f5f545,#4dff9e,#4fd8ff,#6a7cff,#c04fff)}
+.kv-range::-moz-range-thumb{width:46px;height:42px;border:0;border-radius:0;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2044%2040'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ff9ad5'/%3E%3Cstop%20offset='1'%20stop-color='%238a6cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M5%2017%20L8%202%20L20%2010%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M39%2017%20L36%202%20L24%2010%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M8.5%208%20L10%2014%20L15%2011%20Z'%20fill='%23ffd1ea'/%3E%3Cpath%20d='M35.5%208%20L34%2014%20L29%2011%20Z'%20fill='%23ffd1ea'/%3E%3Cellipse%20cx='22'%20cy='24'%20rx='17'%20ry='14'%20fill='%23fff'%20stroke='url(%23g)'%20stroke-width='2.4'/%3E%3Cellipse%20cx='15.5'%20cy='23'%20rx='2.6'%20ry='3.4'%20fill='%233d1f7a'/%3E%3Cellipse%20cx='28.5'%20cy='23'%20rx='2.6'%20ry='3.4'%20fill='%233d1f7a'/%3E%3Ccircle%20cx='16.3'%20cy='21.8'%20r='1'%20fill='%23fff'/%3E%3Ccircle%20cx='29.3'%20cy='21.8'%20r='1'%20fill='%23fff'/%3E%3Cpath%20d='M20%2028%20L24%2028%20L22%2030.4%20Z'%20fill='%23ff6fb5'/%3E%3Cpath%20d='M22%2030.4%20Q20%2033.5%2017.5%2032.2%20M22%2030.4%20Q24%2033.5%2026.5%2032.2'%20fill='none'%20stroke='%233d1f7a'%20stroke-width='1.4'%20stroke-linecap='round'/%3E%3Cpath%20d='M10%2027%20L3%2025.5%20M10%2029.5%20L3%2030.5%20M34%2027%20L41%2025.5%20M34%2029.5%20L41%2030.5'%20stroke='%238a6cff'%20stroke-width='1.2'%20stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+/* glassmorphic settings shutter */
+.kv-shutter.kv-glass-strong{background:linear-gradient(160deg,color-mix(in srgb,var(--glass-solid,#fcfaff) 58%,transparent),color-mix(in srgb,var(--glass-solid,#fcfaff) 34%,transparent))!important;-webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(1.04);backdrop-filter:blur(34px) saturate(1.9) brightness(1.04);border:1px solid rgba(255,255,255,.55);border-bottom:0;box-shadow:0 -18px 60px rgba(61,31,122,.28),inset 0 1.5px 0 rgba(255,255,255,.7),inset 0 0 40px rgba(255,255,255,.12);overflow:hidden}
+.kv-shutter.kv-glass-strong::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(60% 40% at 12% 0%,rgba(255,154,213,.28),transparent 70%),radial-gradient(55% 40% at 95% 8%,rgba(94,210,225,.26),transparent 70%),radial-gradient(70% 45% at 50% 100%,rgba(138,108,255,.2),transparent 70%)}
+.kv-shutter>*{position:relative;z-index:1}
+.kv-shutter .kv-grab{background:linear-gradient(90deg,#ff9ad5,#8a6cff,#5ed2e1);box-shadow:0 0 10px rgba(138,108,255,.5)}
+.kv-shutter .kv-card{background:color-mix(in srgb,var(--glass-solid,#fcfaff) 38%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid rgba(255,255,255,.5);box-shadow:0 6px 22px rgba(61,31,122,.10),inset 0 1px 0 rgba(255,255,255,.6)}
+.kv-shutter .kv-model{background:color-mix(in srgb,var(--glass-solid,#fcfaff) 42%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(255,255,255,.55);box-shadow:0 4px 16px rgba(61,31,122,.10),inset 0 1px 0 rgba(255,255,255,.6)}
+.kv-shutter .kv-chip{background:color-mix(in srgb,var(--glass-solid,#fcfaff) 40%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-color:rgba(255,255,255,.55)}
+.kv-shutter .kv-chip.on{background:linear-gradient(135deg,rgba(98,64,176,.92),rgba(61,31,122,.92))}
+.kv-shutter .kv-seg{background:color-mix(in srgb,var(--glass-solid,#fcfaff) 30%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.45)}
+.kv-shutter .kv-seg button.on{background:color-mix(in srgb,var(--glass-solid,#fcfaff) 85%,transparent)}
+.kv-mhead{display:flex;align-items:center;gap:7px}.kv-mhead .model-badge{flex:0 0 auto;border-radius:8px;display:grid;place-items:center;overflow:hidden}.kv-mhead .model-badge img{width:78%;height:78%;object-fit:contain}
+.kv-mono{background:linear-gradient(135deg,#ff6f61,#c04fff);color:#fff;font-weight:800}
+.kv-calcwrap{overflow-x:auto;margin:0 -4px;padding:2px 4px;scrollbar-width:none}.kv-calcwrap::-webkit-scrollbar{display:none}
+.kv-calc{width:100%;border-collapse:separate;border-spacing:4px;font-size:11px}
+.kv-calc th{font-weight:800;color:var(--textm,#5a4880);text-align:center;white-space:nowrap}
+.kv-calc tbody th{text-align:left;font-size:12px}.kv-calc tbody th small{display:block;font-size:9px;font-weight:600;color:var(--texts,#9488ae)}
+.kv-cc{width:100%;border:1px solid rgba(255,255,255,.55);background:color-mix(in srgb,var(--glass-solid,#fcfaff) 45%,transparent);color:var(--text,#1e1230);border-radius:10px;padding:8px 4px;font-size:11.5px;font-weight:800;cursor:pointer;font-variant-numeric:tabular-nums}
+.kv-cc.on{background:linear-gradient(135deg,#6240b0,#3d1f7a);color:#fff;border-color:transparent;box-shadow:0 0 12px rgba(138,108,255,.55)}
 .kv-range:disabled{opacity:.4}
 .kv-rangeends{display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:var(--texts,#9488ae);margin:-2px 2px 2px}
 .kv-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 2px;cursor:pointer}
@@ -1384,7 +1478,8 @@
     {id:"seedance-2.5",label:"Seedance 2.5",note:"newest, native audio, up to 30s — best all-round default"},
     {id:"seedance-2.0-fast",label:"Seedance 2.0 Fast",note:"cheaper and quicker, up to 720p"},
     {id:"kling-v3",label:"Kling 3.0",note:"strong motion and image-to-video, up to 4K, first+last frame"},
-    {id:"kling-o3",label:"Kling O3",note:"character reference shots (up to 4 reference images)"}
+    {id:"kling-o3",label:"Kling O3",note:"character reference shots (up to 4 reference images)"},
+    {id:"minimax-h3",label:"MiniMax H3",note:"native audio, 768p or 2K, 4–15s, up to 9 reference images"}
   ];
   async function engineGenerate(modelId,o){
     const m=MODELS.find(x=>x.id===modelId);
@@ -1399,7 +1494,7 @@
     let prompt=String(o.prompt||"");
     const body={model:r.model};
     body.duration=r.fixedDur?-1:clamp(Math.round(o.duration)||r.dur[0],r.dur[0],r.dur[1]);
-    const order=["480p","720p","1080p","4k"];
+    const order=["480p","720p","768p","1080p","2k","4k"];
     const want=order.indexOf(o.quality);
     body.quality=r.q.includes(o.quality)?o.quality
       :(r.q.filter(q=>order.indexOf(q)<=want).sort((a,b)=>order.indexOf(b)-order.indexOf(a))[0]||r.dq);
