@@ -3493,6 +3493,8 @@ function renderImageGen(el){
           <div id="igBatchCountTrigger" class="ks-chips" data-layout="chips"></div>
         </div>
 
+        <div class="ks-card" id="igCalcCard"></div>
+
         <div class="ks-card">
           <div class="ks-lab"><span>Negative prompt</span><small>optional</small></div>
           <textarea class="ks-ta" id="igNegPrompt" rows="2" placeholder="What to avoid — e.g. blurry, low quality, watermark"></textarea>
@@ -3875,6 +3877,33 @@ function updateIgCostHint(){
   if(hint){
     hint.textContent=est?`${formatCostLine(est)} — ${count>1?`for ${count} images`:"per image"}`:"";
   }
+  renderIgCalc();
+}
+// Cost calculator card: the selected model's price for each image count it offers, straight from
+// IMAGE_PRICING (nothing hardcoded per model). Tapping a column sets the Number-of-images control.
+function renderIgCalc(){
+  const card=document.getElementById("igCalcCard");
+  const sel=document.getElementById("igModel");
+  if(!card||!sel)return;
+  const model=sel.value,rate=IMAGE_PRICING[model];
+  const nameOpt=[...sel.options].find(o=>o.value===model);
+  const name=nameOpt?nameOpt.textContent:model;
+  if(rate==null){card.innerHTML=`<div class="ks-lab"><span>Cost calculator</span></div><div class="ks-hint" style="margin:0">No list price on file for this model yet.</div>`;return;}
+  const batchSel=document.getElementById("igBatchCount");
+  const batchOn=document.getElementById("igBatchWrap")&&document.getElementById("igBatchWrap").style.display!=="none";
+  const counts=batchOn&&batchSel?[...batchSel.options].map(o=>parseInt(o.value,10)).filter(n=>n>0):[1];
+  const cur=batchSel?parseInt(batchSel.value,10)||1:1;
+  const fmt=u=>u<0.1?"$"+u.toFixed(3):"$"+u.toFixed(2);
+  card.innerHTML=`<div class="ks-lab"><span>Cost calculator</span><small>${ksEsc(name)}</small></div>
+    <div class="ks-calcwrap"><table class="ks-calc"><thead><tr>${counts.map(n=>`<th scope="col">${n} image${n>1?"s":""}</th>`).join("")}</tr></thead>
+    <tbody><tr>${counts.map(n=>`<td><button type="button" class="ks-cc${n===cur?" on":""}"${counts.length>1?` onclick="igCalcPick(${n})"`:" disabled"}>${fmt(rate*n)}</button></td>`).join("")}</tr></tbody></table></div>
+    <div class="ks-hint" style="margin-bottom:0">${fmt(rate)} per image at list price (per-megapixel models are priced at 1 MP).${counts.length>1?" Tap a total to use that count.":""}</div>`;
+}
+function igCalcPick(n){
+  const sel=document.getElementById("igBatchCount");
+  if(!sel)return;
+  sel.value=String(n);
+  sel.dispatchEvent(new Event("change"));
 }
 const IG_DEFAULT_RATIOS=["16:9","1:1","9:16","4:3","3:4"];
 function updateIgRatioOptions(cap){
@@ -3936,6 +3965,7 @@ function updateIgModelUI(){
     batchWrap.style.display="none";
     note.textContent="";
   }
+  renderIgCalc(); // batch visibility/options are final only now
 }
 
 function handleIgMultiRefUpload(event){

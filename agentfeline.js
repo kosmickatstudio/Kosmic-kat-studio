@@ -248,19 +248,33 @@ function afAgentLabel(id){
   if(id==="auto")return "Auto — picks the best agent for you";
   return AGENTS[id]?AGENTS[id].name:id;
 }
+// Image replies are the only priced part of a chat turn here (LLM text is billed per token by each
+// provider and has no list price in the app). Rates come from IMAGE_PRICING — nothing hardcoded per agent.
+const AF_IMAGE_PRICE_KEY={claude:"fal-ai/bytedance/seedream/v5/pro/text-to-image",gpt:"gpt-image-2",gemini:"gemini-3-pro-image"};
+function afCalcHTML(multi,selected){
+  const fmt=u=>u<0.1?"$"+u.toFixed(3):"$"+u.toFixed(2);
+  const priced=id=>{const k=AF_IMAGE_PRICE_KEY[id];return k&&typeof IMAGE_PRICING!=="undefined"&&IMAGE_PRICING[k]!=null?IMAGE_PRICING[k]:null;};
+  const active=multi?AGENT_ORDER.filter(id=>AGENTS[id].hasTextKey()):(selected==="auto"?[]:[selected]);
+  const rows=AGENT_ORDER.map(id=>{const r=priced(id);const on=active.includes(id);
+    return `<tr><th scope="row">${AGENTS[id].name}</th><td style="text-align:right"><span class="ks-cc${on&&r!=null?' on':''}" style="display:inline-block;width:auto;min-width:74px;text-align:center;opacity:${r!=null?1:.55}">${r!=null?fmt(r):'no price'}</span></td></tr>`}).join("");
+  const total=active.map(priced).filter(v=>v!=null).reduce((a,b)=>a+b,0);
+  return `<div class="ks-lab"><span>Cost calculator</span><small>per image reply</small></div>
+    <div class="ks-calcwrap"><table class="ks-calc"><tbody>${rows}</tbody></table></div>
+    <div class="ks-hint" style="margin-bottom:0">${multi?`Multi-Agent sends an image request to every agent with a key — ${total?`about <b>${fmt(total)}</b> per image request.`:'none of those have a listed image price.'}`:(selected==="auto"?"Auto picks the agent per question, so the price is that agent's rate.":(priced(selected)!=null?`<b>${fmt(priced(selected))}</b> per image reply.`:"This agent has no listed image price."))} Text replies are billed per token by your provider and aren't estimated here.</div>`;
+}
 function afAgentPickerRow(id,name,desc){
   const selected=gs("af_selected_agent","auto");
   const isSel=selected===id;
   const agent=AGENTS[id];
   const hasKey=id==="auto"?true:(agent&&agent.hasTextKey());
   const badge=id==="auto"
-    ?`<div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--violet),var(--ice));color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">✦</div>`
+    ?`<div class="model-badge" style="width:28px;height:28px;background:linear-gradient(135deg,#ff9ad5,#8a6cff,#5ed2e1);color:#fff;font-size:13px">✦</div>`
     :modelBadgeHtml(agent.logoKey,28);
-  return `<div onclick="selectAfAgent('${id}')" style="display:flex;align-items:center;gap:10px;border:1.5px solid ${isSel?'var(--violet)':'var(--border)'};border-radius:12px;padding:9px 12px;cursor:pointer;background:${isSel?'rgba(61,31,122,0.06)':'var(--surface)'}">
+  return `<div class="ks-pick ks-glow${isSel?' on':''}" onclick="selectAfAgent('${id}')">
     ${badge}
-    <div style="flex:1;min-width:0">
-      <div style="font-size:12.5px;font-weight:700;color:var(--text)">${name}${!hasKey?' <span class="badge badge-gray" style="font-size:8px">no key</span>':''}</div>
-      <div style="font-size:10.5px;color:var(--textm)">${desc}</div>
+    <div class="ks-pt">
+      <b>${name}${!hasKey?' <span class="badge badge-gray" style="font-size:8px">no key</span>':''}</b>
+      <small>${desc}</small>
     </div>
     ${isSel?`<span style="color:var(--violet)">${pIcon('check',14)}</span>`:''}
   </div>`;
@@ -286,19 +300,20 @@ function renderAgentFeline(el){
         <div style="font-family:'Cinzel',serif;font-weight:700;color:var(--violet);font-size:14px">🐱 Agents</div>
         <button class="ig-icon-btn" onclick="closeAfSettings()" title="Close">✕</button>
       </div>
-      <div style="padding:14px 16px">
+      <div class="ks-body">
         <div style="font-size:11px;color:var(--textm);margin-bottom:10px">Every agent thinks through your question with extended reasoning before answering — this isn't live web research, just a deeper reasoning pass than a quick reply.</div>
-        <div class="f-label" style="margin-bottom:6px">Preferred Agent</div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+        <div class="ks-lab"><span>Preferred agent</span></div>
+        <div class="ks-card" style="padding:6px">
           ${afAgentPickerRow('auto','Auto','Picks the best-fit agent for your question')}
           ${AGENT_ORDER.map(id=>afAgentPickerRow(id,AGENTS[id].name,AGENTS[id].category)).join('')}
         </div>
-        <div style="border-top:1px solid var(--border);padding-top:12px">
+        <div class="ks-card">
           <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
             <input type="checkbox" id="afMultiToggle" ${multiAgent?'checked':''} onchange="toggleAfMultiAgent(this.checked)" style="width:18px;height:18px;flex-shrink:0">
             <div><div style="font-size:13px;font-weight:700;color:var(--text)">Multi-Agent</div><div style="font-size:11px;color:var(--textm)">Send one input, every agent with a key configured answers side by side</div></div>
           </label>
         </div>
+        <div class="ks-card" id="afCalcCard">${afCalcHTML(multiAgent,selectedAgent)}</div>
         <div style="font-size:10px;color:var(--texts);margin-top:12px;line-height:1.5">Image requests (e.g. "draw…", "generate an image of…") are detected automatically and routed to each answering agent's own image model — Claude → Seedream 5 Pro, GPT → GPT Image 2, Gemini → Nano Banana Pro, Kimi → FLUX.2 Max, Grok → Grok Imagine.</div>
       </div>
     </div>
