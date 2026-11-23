@@ -21,11 +21,11 @@ async function clickVideoModule(page){
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function auditVideoChat(page){
-  const shell = await visible(page, '#kkVideoChat');
-  const composer = await visible(page, '#kkvcInput');
+  const shell = await visible(page, '.kv-chat[data-view="chat"], #kkVideoChat');
+  const composer = await visible(page, '#kvPrompt, #kkvcInput');
   const attach = await visible(page, '#kkvcAttach');
-  const send = await visible(page, '#kkvcSend');
-  const settings = await visible(page, '#kkvcSettings');
+  const send = await visible(page, '#kvGo, #kkvcSend');
+  const settings = await visible(page, '#kvSummary, #kkvcSettings');
   if(!shell)fail('Video Chat surface is not visible after opening Video module');
   if(!composer)fail('Video Chat composer input is missing/invisible');
   if(attach)fail('Obsolete Video Chat reference attachment control is still visible');
@@ -110,9 +110,9 @@ async function auditEvoLink(page){
   const safety=await page.evaluate(()=>{const s=window.__kosmicVideoSafety;const status=typeof s?.status==='function'?s.status():null;return{installed:!!s,status,legacyArmApi:typeof s?.arm==='function'}}).catch(()=>({installed:false,status:null,legacyArmApi:false}));
   if(!safety.installed)fail('Video generation safety layer is not installed on the live page');
   if(safety.legacyArmApi)fail('Legacy public generation-arm API is still exposed');
-  const emptyGenerate=await page.evaluate(()=>{const b=document.querySelector('#kkvcSend,#kkv3Generate');if(!b)return null;return{disabled:!!b.disabled,ariaDisabled:b.getAttribute('aria-disabled')==='true',label:(b.textContent||'').trim()}}).catch(()=>null);
+  const emptyGenerate=await page.evaluate(()=>{const b=document.querySelector('#kvGo,#kkvcSend,#kkv3Generate');if(!b)return null;return{disabled:!!b.disabled,ariaDisabled:b.getAttribute('aria-disabled')==='true',label:(b.textContent||'').trim()}}).catch(()=>null);
   if(emptyGenerate&&!emptyGenerate.disabled&&!emptyGenerate.ariaDisabled){
-    const prompt=await page.locator('#kkvcInput,#kkvcChatInput').first().inputValue().catch(()=> '');
+    const prompt=await page.locator('#kvPrompt,#kkvcInput,#kkvcChatInput').first().inputValue().catch(()=> '');
     if(!prompt.trim())warn('Video Generate control is enabled while the current chat prompt is empty',JSON.stringify(emptyGenerate));
   }
   const ui=await page.evaluate(()=>({modelSelect:!!document.getElementById('vcModel'),videoChatModel:!!document.getElementById('kkvcModel'),v3CustomModel:!!document.getElementById('kkv3ModelTrigger'),galleryAction:!!document.querySelector('[data-kosmic-video-gallery]')}));

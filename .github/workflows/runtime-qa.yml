@@ -11,7 +11,7 @@ on:
         required: false
         default: "https://kosmickatstudio.github.io/Kosmic-kat-studio/"
   schedule:
-    - cron: "17,47 * * * *"
+    - cron: "17 */12 * * *"
 
 permissions:
   contents: read
