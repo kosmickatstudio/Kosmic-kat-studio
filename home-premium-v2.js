@@ -14,6 +14,7 @@
     {id:"seedance-2.0-fast-text-to-video",label:"Seedance 2.0 Fast",meta:"Fast · T2V/I2V/R2V"},
     {id:"seedance-2.0-mini-text-to-video",label:"Seedance 2.0 Mini",meta:"T2V/I2V/R2V · 4–15s"},
     {id:"minimax-h3-text-to-video",label:"MiniMax H3",meta:"T2V/I2V/R2V"},
+    {id:"magi-2-text-to-video",label:"MAGI-2",meta:"T2V/I2V/R2V · 4–30s · 1080p audio"},
     {id:"grok-imagine-video-1.5-preview",label:"Grok Imagine Video 1.5",meta:"xAI · preview"},
     {id:"gemini-omni-flash",label:"Gemini Omni Flash",meta:"Google · video"},
     {id:"kling-3.0-turbo-text-to-video",label:"Kling 3.0 Turbo",meta:"T2V/I2V"},

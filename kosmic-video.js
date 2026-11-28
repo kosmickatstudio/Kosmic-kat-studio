@@ -70,8 +70,23 @@
   const AR_FLUX3=["16:9","9:16","1:1","4:3","3:4","21:9"];
   const FLUX3={dur:[5,20],q:["720p","1080p"],dq:"720p",ar:AR_FLUX3,dar:"16:9",audio:"seed",pmax:4000,fal:true};
   const AR_MM3=["16:9","9:16","1:1","4:3","3:4","21:9"];
+  // MAGI-2 (Sand AI) via EvoLink — docs: evolink.ai/docs/en/api-manual/video-series/magi/magi-2
+  const AR_MAGI=["16:9","9:16","1:1","4:3","3:4","21:9"];
+  const MAGI={dur:[4,30],q:["1080p"],dq:"1080p",audio:"seed",pmax:15000};
   const MM3={dur:[4,15],q:["768p","2k"],dq:"768p",pmax:7000};
   const MODELS=[
+    {id:"magi-2",name:"MAGI-2",sub:"New · Sand AI · audio · 1080p · 4–30s",family:"Magi",routes:{
+      text:{...MAGI,model:"magi-2-text-to-video",ar:AR_MAGI,dar:"16:9",inputs:[],
+        hint:"Describe the video — put spoken dialogue in “double quotes” for better audio…"},
+      image:{...MAGI,model:"magi-2-image-to-video",ar:["auto","16:9","9:16","1:1","4:3","3:4"],dar:"auto",
+        inputs:[imgIn(2,30,{label:"Frames",hint:"1 image = first frame · 2 images = first + last frame · ≤30MB",min:1})],
+        hint:"Describe how the image should move…"},
+      reference:{...MAGI,model:"magi-2-reference-to-video",ar:AR_MAGI,dar:"16:9",anyInput:true,inputs:[
+        imgIn(10,30,{label:"Reference images",hint:"Up to 10 · ≤30MB · say what each one is (character, style, location)"}),
+        {key:"video_urls",kind:"video",label:"Reference videos",hint:"Up to 5 · mp4/mov · 2–30s each, 30s total · for camera move and motion",min:0,max:5,fmt:VID_FMT,maxMB:200},
+        {key:"audio_urls",kind:"audio",label:"Reference audio",hint:"Up to 5 · wav/mp3 · 2–30s each, 30s total · for rhythm, music or voice",min:0,max:5,fmt:AUD_FMT,maxMB:15}],
+        hint:"Say what each reference contributes, e.g. “the character from the image dances to the reference audio”…"}
+    }},
     {id:"minimax-h3",name:"MiniMax H3",sub:"New · MiniMax Hailuo · audio · 768p or 2K · 4–15s",family:"MiniMax",routes:{
       text:{...MM3,model:"minimax-h3-text-to-video",ar:AR_MM3,dar:"16:9",inputs:[],hint:"Describe the video you want…"},
       image:{...MM3,model:"minimax-h3-image-to-video",inputs:[
@@ -785,7 +800,7 @@
     try{
       if(key&&typeof modelBadgeHtml==="function")return modelBadgeHtml(key,size);
     }catch(_){}
-    return`<div class="model-badge mono kv-mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px">${esc(x.family==="MiniMax"?"MM":(x.name||"?").slice(0,2))}</div>`;
+    return`<div class="model-badge mono kv-mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px">${esc(x.family==="MiniMax"?"MM":x.family==="Magi"?"MG":(x.name||"?").slice(0,2))}</div>`;
   }
   function sheetBodyHTML(){
     const m=cur(),r=route();
@@ -803,6 +818,7 @@
   // USD per OUTPUT second, per model + resolution. Estimates only — the real charge is read
   // back from the API after generation. approx = derived / promo / input-length unknown.
   const KV_PRICE={
+    "magi-2":{r:{"1080p":.08}}, // flat $0.080/s on all routes; references, audio and the audio toggle cost nothing extra; failed tasks aren't charged
     "minimax-h3":{r:{"768p":.076,"2k":.124},refBilled:true}, // EvoLink: same rate on all routes; reference-video seconds are added to billed time
     "seedance-2.5":{r:{"480p":.138,"720p":.296,"1080p":.739},v:{"480p":.084,"720p":.180,"1080p":.450}},
     // EvoLink lists only a single "from" rate for these two (no per-resolution breakdown) — shown as approximate
@@ -1479,6 +1495,7 @@
     {id:"seedance-2.0-fast",label:"Seedance 2.0 Fast",note:"cheaper and quicker, up to 720p"},
     {id:"kling-v3",label:"Kling 3.0",note:"strong motion and image-to-video, up to 4K, first+last frame"},
     {id:"kling-o3",label:"Kling O3",note:"character reference shots (up to 4 reference images)"},
+    {id:"magi-2",label:"MAGI-2",note:"1080p with native audio, 4–30s, flat $0.08/s, up to 10 reference images"},
     {id:"minimax-h3",label:"MiniMax H3",note:"native audio, 768p or 2K, 4–15s, up to 9 reference images"}
   ];
   async function engineGenerate(modelId,o){
