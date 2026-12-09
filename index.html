@@ -841,6 +841,9 @@ input[type="range"]::-moz-range-track{height:4px;border-radius:4px;background:va
       <button class="mod-btn" data-mod="costs" onclick="switchMod('costs',this)">
         <span class="mod-icon" data-picon="coin"></span><span class="mod-label">Cost Tracker</span>
       </button>
+      <button class="mod-btn" data-mod="freegpu" onclick="switchMod('freegpu',this)">
+        <span class="mod-icon" data-picon="bolt"></span><span class="mod-label">Free GPU Lab</span>
+      </button>
       <button class="mod-btn" data-mod="team" onclick="switchMod('team',this)">
         <span class="mod-icon" data-picon="people"></span><span class="mod-label">Team</span>
       </button>
@@ -1984,6 +1987,7 @@ const MOD_TABS = {
   upscaler:["Upscale","Batch"],
   costs:["Overview","Breakdown","Export"],
   team:["Members","Roles","Invites"],
+  freegpu:["Overview"],
 };
 
 function switchMod(mod,btn){
@@ -2156,6 +2160,7 @@ function renderModule(mod){
     upscaler:renderUpscaler,
     costs:renderCosts,
     team:renderTeam,
+    freegpu:renderFreeGpu,
   }[mod];
   if(fn)fn(el);
   else el.innerHTML=`<div class="empty-state"><div class="empty-icon">🔧</div><div class="empty-title">Coming Soon</div><div class="empty-desc">This module is being built.</div></div>`;
@@ -2391,6 +2396,7 @@ const PI_PATHS={
   wave:'<path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>',
   scissors:'<circle cx="6" cy="6" r="2.3"/><circle cx="6" cy="18" r="2.3"/><path d="M7.8 7.6L20 19M7.8 16.4L20 5"/>',
   arrowup:'<path d="M12 20V5"/><path d="M6 10l6-6 6 6"/>',
+  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8Z"/>',
   coin:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M9.5 9.7c0-1 1-1.7 2.5-1.7s2.5.6 2.5 1.6c0 2.2-5 1-5 3.2 0 1 1 1.6 2.5 1.6s2.5-.7 2.5-1.7"/>',
   people:'<circle cx="8.5" cy="8" r="3"/><circle cx="16" cy="9.5" r="2.3"/><path d="M2.5 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M14.5 14.3c2.6.3 4.5 2.3 4.5 5.2"/>',
   gear:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
@@ -12529,6 +12535,7 @@ window.addEventListener("resize",()=>{initStars();});
 <script src="editor.js"></script>
 <script src="team.js"></script>
 <script src="costs.js"></script>
+<script src="freegpu.js"></script>
 <script src="upscaler-registry.js"></script>
 <script src="upscaler.js"></script>
 <script src="display.js"></script>
