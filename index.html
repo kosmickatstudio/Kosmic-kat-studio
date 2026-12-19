@@ -1747,6 +1747,11 @@ const COST_TABLE={
   // MAGI-2 on EvoLink: flat $0.080/s at 1080p on every route (references, audio and the audio
   // toggle are free; failed tasks aren't charged) — per EvoLink's MAGI-2 page. 5s shown here.
   "evolink/magi-2/text-to-video":0.40,
+  // Muse Video 2 on EvoLink: $0.072/s at 720p (only tier). Happy Wan 1.0: $0.085/s at 720p;
+  // Prime: $0.126/s at 720p — per EvoLink's model pages. 5s @ 720p shown here.
+  "evolink/muse-video-2/text-to-video":0.36,
+  "evolink/happy-wan/text-to-video":0.425,
+  "evolink/happy-wan-prime/text-to-video":0.63,
   "bytedance/seedance-2.0/fast/image-to-video":1.94,
   "bytedance/seedance-2.0/image-to-video":2.43,
   // Multi-reference (up to 12 image/video/audio files) — these dropdown
@@ -3000,6 +3005,9 @@ const VIDEO_MODEL_GROUPS=[
     {value:"evolink/seedance-2.5/text-to-video",name:"Seedance 2.5",sub:"Newest Seedance gen, via EvoLink — 480p/720p only"},
     {value:"evolink/minimax-h3/text-to-video",name:"MiniMax H3",sub:"Via EvoLink — 768p or native 2K"},
     {value:"evolink/magi-2/text-to-video",name:"MAGI-2",sub:"Via EvoLink — 1080p with native audio, up to 30s"},
+    {value:"evolink/muse-video-2/text-to-video",name:"Muse Video 2",sub:"Via EvoLink — Meta, 720p with native audio, 4–30s"},
+    {value:"evolink/happy-wan/text-to-video",name:"Happy Wan 1.0",sub:"Via EvoLink — Alibaba, up to 1080p with native audio, 2–45s"},
+    {value:"evolink/happy-wan-prime/text-to-video",name:"Happy Wan 1.0 Prime",sub:"Via EvoLink — Alibaba top tier, up to 1080p with native audio, 2–45s"},
     {value:"bytedance/seedance-2.0/fast/reference-to-video",name:"Seedance 2.0 Fast — Multi-Reference",sub:"Fast tier, up to 9 images/3 videos/3 audio refs"},
     {value:"bytedance/seedance-2.0/reference-to-video",name:"Seedance 2.0 — Multi-Reference",sub:"Standard tier, up to 9 images/3 videos/3 audio refs"},
     {value:"bytedance/seedance-2.0/image-to-video",name:"Seedance 2.0 — Start→End Frame",sub:"Anchors a first and last frame"},
@@ -3101,7 +3109,7 @@ function brainModelSetting(provider){return provider+"_brain_model";}
 function getBrainModel(provider){return gs(brainModelSetting(provider),(BRAIN_SUBMODELS[provider]&&BRAIN_SUBMODELS[provider][0].id)||"");}
 // Curated subsets for tools that don't offer every video model (e.g. no
 // multi-reference options where that tool has no reference-image input).
-const SE_MODEL_ALLOWED=["blackforestlabs/flux-3-max/text-to-video","bytedance/seedance-2.0/fast/text-to-video","bytedance/seedance-2.0/text-to-video","evolink/seedance-2.5/text-to-video","evolink/minimax-h3/text-to-video","evolink/magi-2/text-to-video","fal-ai/kling-video/v2.1/master/text-to-video","fal-ai/kling-video/v2.6/pro/text-to-video","fal-ai/kling-video/v3/standard/text-to-video","fal-ai/kling-video/v3/pro/text-to-video","fal-ai/veo3.1"];
+const SE_MODEL_ALLOWED=["blackforestlabs/flux-3-max/text-to-video","bytedance/seedance-2.0/fast/text-to-video","bytedance/seedance-2.0/text-to-video","evolink/seedance-2.5/text-to-video","evolink/minimax-h3/text-to-video","evolink/magi-2/text-to-video","evolink/muse-video-2/text-to-video","evolink/happy-wan/text-to-video","evolink/happy-wan-prime/text-to-video","fal-ai/kling-video/v2.1/master/text-to-video","fal-ai/kling-video/v2.6/pro/text-to-video","fal-ai/kling-video/v3/standard/text-to-video","fal-ai/kling-video/v3/pro/text-to-video","fal-ai/veo3.1"];
 const PD_VIDEO_MODEL_ALLOWED=["blackforestlabs/flux-3-max/text-to-video","bytedance/seedance-2.0/reference-to-video","bytedance/seedance-2.0/fast/reference-to-video","bytedance/seedance-2.0/image-to-video","fal-ai/kling-video/v2.1/master/text-to-video","fal-ai/kling-video/v2.6/pro/text-to-video","fal-ai/kling-video/v3/standard/text-to-video","fal-ai/kling-video/v3/pro/text-to-video","fal-ai/veo3.1"];
 function modelVisualMeta(value){
   if(value.includes("flux-2"))return{grad:"linear-gradient(135deg,#ff6b1a,#1a1a1a)",mono:"F2"};
@@ -3114,6 +3122,8 @@ function modelVisualMeta(value){
   if(value.includes("nano-banana")||value.startsWith("gemini-3"))return{grad:"linear-gradient(135deg,#ffd93d,#b8930a)",mono:"Nb"};
   if(value.includes("gpt-image")||value==="openai")return{grad:"linear-gradient(135deg,#10a37f,#054a3a)",mono:"AI"};
   if(value.includes("bria"))return{grad:"linear-gradient(135deg,#7dd3c0,#3d1f7a)",mono:"Fb"};
+  if(value.includes("muse-video"))return{grad:"linear-gradient(135deg,#0a84ff,#0b2f6b)",mono:"Mu"};
+  if(value.includes("happy-wan"))return{grad:"linear-gradient(135deg,#ff7a1a,#7a2d00)",mono:"HW"};
   if(value.includes("kling"))return{grad:"linear-gradient(135deg,#4d8dff,#1b3fbf)",mono:"K"};
   if(value.includes("veo"))return{grad:"linear-gradient(135deg,#4285F4,#0f5fb8)",mono:"Vo"};
   if(value==="claude")return{grad:"linear-gradient(135deg,#e8926a,#b4573a)",mono:"Cl"};
@@ -5065,6 +5075,15 @@ const EVOLINK_MODEL_MAP={
   "evolink/magi-2/text-to-video":"magi-2-text-to-video",
   "evolink/magi-2/image-to-video":"magi-2-image-to-video",
   "evolink/magi-2/reference-to-video":"magi-2-reference-to-video",
+  "evolink/muse-video-2/text-to-video":"muse-video-2-text-to-video",
+  "evolink/muse-video-2/image-to-video":"muse-video-2-image-to-video",
+  "evolink/muse-video-2/reference-to-video":"muse-video-2-reference-to-video",
+  "evolink/happy-wan/text-to-video":"happywan-1.0-text-to-video",
+  "evolink/happy-wan/image-to-video":"happywan-1.0-image-to-video",
+  "evolink/happy-wan/reference-to-video":"happywan-1.0-reference-video",
+  "evolink/happy-wan-prime/text-to-video":"happywan-1.0-prime-text-to-video",
+  "evolink/happy-wan-prime/image-to-video":"happywan-1.0-prime-image-to-video",
+  "evolink/happy-wan-prime/reference-to-video":"happywan-1.0-prime-reference-video",
 };
 
 async function genViaEvolinkVideo(evolinkModel,body){
@@ -5102,12 +5121,15 @@ async function genViaEvolinkVideo(evolinkModel,body){
 async function genViaSeedanceReference(prompt,model,ratio,duration,imageUrls,videoUrls,audioUrls){
   const evolinkModel=EVOLINK_MODEL_MAP[model];
   if(!evolinkModel)throw new Error(`No EvoLink mapping for model "${model}"`);
-  // MAGI-2's schema types duration as an integer (the other EvoLink models here accept a string).
+  // MAGI-2, Muse Video 2 and Happy Wan type duration as an integer (the other EvoLink models here accept a string).
   const isMagi=/^magi-2-/.test(evolinkModel);
-  const body={prompt,aspect_ratio:ratio,duration:isMagi?Math.round(Number(duration)):String(duration)};
+  const isMuse=/^muse-video-2-/.test(evolinkModel);
+  const isHW=/^happywan-1\.0-/.test(evolinkModel);
+  const body={prompt,aspect_ratio:ratio,duration:(isMagi||isMuse||isHW)?Math.round(Number(duration)):String(duration)};
   if(isMagi)body.quality="1080p";
+  if(isMuse)body.quality="720p"; // Muse Video 2 only accepts 720p
   if(imageUrls&&imageUrls.length)body.image_urls=imageUrls;
-  if(videoUrls&&videoUrls.length)body.video_urls=videoUrls;
+  if(videoUrls&&videoUrls.length&&!isMuse)body.video_urls=videoUrls; // Muse text/image/reference routes reject video_urls
   if(audioUrls&&audioUrls.length)body.audio_urls=audioUrls;
   return genViaEvolinkVideo(evolinkModel,body);
 }
@@ -7211,6 +7233,9 @@ const VIDEO_MODEL_DURATIONS={
   "evolink/seedance-2.5/text-to-video":{options:[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],format:n=>String(n)},
   "evolink/minimax-h3/text-to-video":{options:[4,5,6,7,8,9,10,11,12,13,14,15],format:n=>String(n)},
   "evolink/magi-2/text-to-video":{options:Array.from({length:27},(_,i)=>i+4),format:n=>String(n)},
+  "evolink/muse-video-2/text-to-video":{options:Array.from({length:27},(_,i)=>i+4),format:n=>String(n)},
+  "evolink/happy-wan/text-to-video":{options:Array.from({length:44},(_,i)=>i+2),format:n=>String(n)},
+  "evolink/happy-wan-prime/text-to-video":{options:Array.from({length:44},(_,i)=>i+2),format:n=>String(n)},
   "bytedance/seedance-2.0/fast/reference-to-video":{options:[4,5,6,7,8,9,10,11,12,13,14,15],format:n=>String(n)},
   "bytedance/seedance-2.0/reference-to-video":{options:[4,5,6,7,8,9,10,11,12,13,14,15],format:n=>String(n)},
   "bytedance/seedance-2.0/image-to-video":{options:[4,5,6,7,8,9,10,11,12,13,14,15],format:n=>String(n)},
@@ -7250,6 +7275,9 @@ const VIDEO_MODEL_RESOLUTIONS={
   "evolink/seedance-2.5/text-to-video":["480p","720p"],
   "evolink/minimax-h3/text-to-video":["768p","2k"],
   "evolink/magi-2/text-to-video":["1080p"],
+  "evolink/muse-video-2/text-to-video":["720p"],
+  "evolink/happy-wan/text-to-video":["480p","720p","1080p"],
+  "evolink/happy-wan-prime/text-to-video":["480p","720p","1080p"],
   "bytedance/seedance-2.0/fast/reference-to-video":["480p","720p"],
   "bytedance/seedance-2.0/reference-to-video":["480p","720p","1080p","4k"],
   "bytedance/seedance-2.0/image-to-video":["480p","720p","1080p","4k"],
@@ -7408,6 +7436,9 @@ const PD_ASPECT_RATIOS={
   "evolink/seedance-2.5/text-to-video":["16:9","9:16","1:1"],
   "evolink/minimax-h3/text-to-video":["16:9","9:16","1:1"],
   "evolink/magi-2/text-to-video":["16:9","9:16","1:1"],
+  "evolink/muse-video-2/text-to-video":["16:9","9:16","4:3","3:4","21:9","1:1"],
+  "evolink/happy-wan/text-to-video":["16:9","9:16","4:3","3:4","21:9","1:1"],
+  "evolink/happy-wan-prime/text-to-video":["16:9","9:16","4:3","3:4","21:9","1:1"],
   "bytedance/seedance-2.0/reference-to-video":["16:9","9:16","4:3","3:4","21:9","1:1"],
   "bytedance/seedance-2.0/fast/reference-to-video":["16:9","9:16","4:3","3:4","21:9","1:1"],
   "bytedance/seedance-2.0/image-to-video":["16:9","9:16","4:3","3:4","21:9","1:1"],

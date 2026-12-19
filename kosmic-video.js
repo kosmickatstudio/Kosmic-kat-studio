@@ -12,7 +12,9 @@
  * Auth: Bearer key stored in the existing "api_evolink" setting.
  *
  * Models: Seedance 2.5 (text / image / reference), Kling 3.0 (text / image),
- *         Kling 3.0 Turbo (text), Kling O3 (text / image / reference).
+ *         Kling 3.0 Turbo (text), Kling O3 (text / image / reference),
+ *         MAGI-2, MiniMax H3, Muse Video 2 and Happy Wan 1.0 / Prime
+ *         (text / image / reference, plus edit and extend on Muse and Happy Wan).
  */
 (function KosmicVideoStudio(){
   "use strict";
@@ -74,6 +76,34 @@
   const AR_MAGI=["16:9","9:16","1:1","4:3","3:4","21:9"];
   const MAGI={dur:[4,30],q:["1080p"],dq:"1080p",audio:"seed",pmax:15000};
   const MM3={dur:[4,15],q:["768p","2k"],dq:"768p",pmax:7000};
+  // Muse Video 2 (Meta) via EvoLink — docs: evolink.ai/docs/en/api-manual/video-series/meta/muse-video-2/muse-video-2-overview
+  // 720p only, audio is always generated (a generate_audio flag returns 400), no seed / negative prompt.
+  const AR_MUSE=["16:9","9:16","1:1","4:3","3:4","21:9"];
+  const MUSE={dur:[4,30],q:["720p"],dq:"720p",pmax:32000};
+  const museImgs=hint=>imgIn(20,30,{label:"Reference images",hint});
+  const museAud={key:"audio_urls",kind:"audio",label:"Reference audio",hint:"Optional · up to 5 · wav/mp3 · first 30s of each is used · @Audio1…",min:0,max:5,fmt:AUD_FMT,maxMB:15};
+  // Happy Wan 1.0 (Alibaba) via EvoLink — docs: evolink.ai/docs/en/api-manual/video-series/happywan1.0/*
+  // 2–45s (or Auto), 480p–1080p, native audio toggle. Edit / Extend always follow the source video's length and ratio.
+  const AR_HW=["adaptive","16:9","9:16","1:1","4:3","3:4","21:9"];
+  const HW={dur:[2,45],auto:true,q:["480p","720p","1080p"],dq:"720p",audio:"seed",pmax:25000};
+  const hwVid=(label,hint,min,max)=>({key:"video_urls",kind:"video",label,hint,min,max,fmt:VID_FMT,maxMB:200});
+  const hwRoutes=prefix=>({
+    text:{...HW,model:`${prefix}-text-to-video`,ar:AR_HW,dar:"adaptive",inputs:[],hint:"Describe the video you want…"},
+    image:{...HW,model:`${prefix}-image-to-video`,ar:AR_HW,dar:"adaptive",inputs:[frames(30)],hint:"Describe how the image should move…"},
+    reference:{...HW,model:`${prefix}-reference-video`,ar:AR_HW,dar:"adaptive",anyInput:true,inputs:[
+      imgIn(50,30,{label:"Reference images",hint:"Up to 50 · refer to them as Image 1, Image 2…"}),
+      hwVid("Reference videos","Up to 10 · 45s total · refer to them as Video 1…",0,10),
+      {key:"audio_urls",kind:"audio",label:"Reference audio",hint:"Up to 10 · wav/mp3 · 45s total · Audio 1…",min:0,max:10,fmt:AUD_FMT,maxMB:15}],
+      hint:"Say what each reference contributes, e.g. “keep the character from Image 1 and follow the camera move in Video 1”…"},
+    edit:{...HW,model:`${prefix}-video-edit`,fixedDur:true,inputs:[
+      hwVid("Video to edit","1–10 clips · 45s total · Video 1…",1,10),
+      imgIn(50,30,{label:"Reference images",hint:"Optional · up to 50 · Image 1…"}),
+      {key:"audio_urls",kind:"audio",label:"Reference audio",hint:"Optional · up to 10 · 45s total · Audio 1…",min:0,max:10,fmt:AUD_FMT,maxMB:15}],
+      hint:"Describe the edit, e.g. “change the jacket in Video 1 to red leather”…"},
+    extend:{...HW,model:`${prefix}-video-extend`,inputs:[
+      hwVid("Video to extend","1–10 clips · 45s total · Video 1…",1,10)],
+      hint:"Describe what happens next, e.g. “continue Video 1 after its last frame”…"}
+  });
   const MODELS=[
     {id:"magi-2",name:"MAGI-2",sub:"New · Sand AI · audio · 1080p · 4–30s",family:"Magi",routes:{
       text:{...MAGI,model:"magi-2-text-to-video",ar:AR_MAGI,dar:"16:9",inputs:[],
@@ -87,6 +117,26 @@
         {key:"audio_urls",kind:"audio",label:"Reference audio",hint:"Up to 5 · wav/mp3 · 2–30s each, 30s total · for rhythm, music or voice",min:0,max:5,fmt:AUD_FMT,maxMB:15}],
         hint:"Say what each reference contributes, e.g. “the character from the image dances to the reference audio”…"}
     }},
+    {id:"muse-video-2",name:"Muse Video 2",sub:"New · Meta · audio · 720p · 4–30s",family:"Muse",routes:{
+      text:{...MUSE,model:"muse-video-2-text-to-video",ar:AR_MUSE,dar:"16:9",inputs:[],
+        hint:"Describe the video — put spoken dialogue in “double quotes” and say who speaks…"},
+      image:{...MUSE,model:"muse-video-2-image-to-video",ar:["adaptive",...AR_MUSE],dar:"adaptive",
+        inputs:[imgIn(1,30,{label:"First frame",hint:"1 image · JPG/PNG/WebP · it becomes the first frame · @Image1",min:1})],
+        hint:"Describe how the image should move — refer to it as @Image1…"},
+      reference:{...MUSE,model:"muse-video-2-reference-to-video",ar:AR_MUSE,dar:"16:9",anyInput:true,
+        inputs:[museImgs("Up to 20 · refer to them as @Image1, @Image2…"),museAud],
+        hint:"Say what each reference contributes, e.g. “@Image1 is the hero, @Audio1 is the soundtrack”…"},
+      edit:{...MUSE,model:"muse-video-2-video-edit",ar:["adaptive",...AR_MUSE],dar:"adaptive",
+        inputs:[{key:"video_urls",kind:"video",label:"Video to edit",hint:"1–5 clips · mp4/mov · ≥4s each, 30s total · ≤16MB · @Video1…",min:1,max:5,fmt:VID_FMT,maxMB:16},
+          museImgs("Optional · up to 20 · @Image1…"),museAud],
+        hint:"Describe the edit, e.g. “Edit @Video1: change the car to matte black”…"},
+      extend:{...MUSE,model:"muse-video-2-video-extend",ar:["adaptive"],dar:"adaptive",
+        inputs:[{key:"video_urls",kind:"video",label:"Video to extend",hint:"1 clip · mp4/mov · 4–30s · ≤16MB · @Video1",min:1,max:1,fmt:VID_FMT,maxMB:16},
+          museImgs("Optional · up to 20 · @Image1…"),museAud],
+        hint:"Describe only what happens next (the duration is the new part). “Hard cut to …” starts a new scene…"}
+    }},
+    {id:"happy-wan",name:"Happy Wan 1.0",sub:"New · Alibaba · audio · up to 1080p · 2–45s",family:"HappyWan",routes:hwRoutes("happywan-1.0")},
+    {id:"happy-wan-prime",name:"Happy Wan 1.0 Prime",sub:"New · Alibaba · top tier · audio · up to 1080p · 2–45s",family:"HappyWan",routes:hwRoutes("happywan-1.0-prime")},
     {id:"minimax-h3",name:"MiniMax H3",sub:"New · MiniMax Hailuo · audio · 768p or 2K · 4–15s",family:"MiniMax",routes:{
       text:{...MM3,model:"minimax-h3-text-to-video",ar:AR_MM3,dar:"16:9",inputs:[],hint:"Describe the video you want…"},
       image:{...MM3,model:"minimax-h3-image-to-video",inputs:[
@@ -800,7 +850,7 @@
     try{
       if(key&&typeof modelBadgeHtml==="function")return modelBadgeHtml(key,size);
     }catch(_){}
-    return`<div class="model-badge mono kv-mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px">${esc(x.family==="MiniMax"?"MM":x.family==="Magi"?"MG":(x.name||"?").slice(0,2))}</div>`;
+    return`<div class="model-badge mono kv-mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px">${esc(x.family==="MiniMax"?"MM":x.family==="Magi"?"MG":x.family==="Muse"?"MU":x.family==="HappyWan"?"HW":(x.name||"?").slice(0,2))}</div>`;
   }
   function sheetBodyHTML(){
     const m=cur(),r=route();
@@ -819,6 +869,12 @@
   // back from the API after generation. approx = derived / promo / input-length unknown.
   const KV_PRICE={
     "magi-2":{r:{"1080p":.08}}, // flat $0.080/s on all routes; references, audio and the audio toggle cost nothing extra; failed tasks aren't charged
+    // Muse Video 2: $0.072/s at 720p (only tier). Edit / Extend bill the input video seconds too; reference images and audio are free.
+    "muse-video-2":{r:{"720p":.072},v:{"720p":.072},vModes:["edit","extend"]},
+    // Happy Wan 1.0: same rate on every route. Reference videos, Edit and Extend also bill the input video seconds at that rate.
+    "happy-wan":{r:{"480p":.043,"720p":.085,"1080p":.170},v:{"480p":.043,"720p":.085,"1080p":.170},vModes:["edit","extend"],refBilled:true},
+    // Happy Wan 1.0 Prime: input video seconds (Edit / Extend / reference video) bill at a lower separate rate (vin).
+    "happy-wan-prime":{r:{"480p":.062,"720p":.126,"1080p":.252},vin:{"480p":.037,"720p":.076,"1080p":.152},refBilled:true},
     "minimax-h3":{r:{"768p":.076,"2k":.124},refBilled:true}, // EvoLink: same rate on all routes; reference-video seconds are added to billed time
     "seedance-2.5":{r:{"480p":.138,"720p":.296,"1080p":.739},v:{"480p":.084,"720p":.180,"1080p":.450}},
     // EvoLink lists only a single "from" rate for these two (no per-resolution breakdown) — shown as approximate
@@ -842,8 +898,10 @@
     let rate,mult=1,approx=!!p.approx;
     if(p.k){const t=p.k[q];if(!t)return null;rate=t[sound?1:0];if(mode==="reference"&&p.refMult){mult=p.refMult}}
     else if(mode==="reference"||mode==="edit"||mode==="extend"){
-      rate=(p.v&&p.v[q])||(p.r&&p.r[q]);if(rate==null)return null;
-      if(p.v&&p.v[q]){mult=2;approx=true} // billed on input + output seconds (input length unknown → assume equal)
+      const useV=p.v&&p.v[q]&&(!p.vModes||p.vModes.includes(mode)); // vModes: only these routes bill input video seconds
+      rate=useV?p.v[q]:(p.r&&p.r[q]);if(rate==null)return null;
+      if(useV){mult=2;approx=true} // billed on input + output seconds (input length unknown → assume equal)
+      else if(p.vin&&p.vin[q]&&(mode==="edit"||mode==="extend")){rate+=p.vin[q];approx=true} // output rate + a separate, lower input rate
       if(p.refBilled&&mode==="reference")approx=true; // reference-video seconds are added on top
     }else{rate=p.r&&p.r[q];if(rate==null)return null}
     return{rate:rate*mult,approx:approx||mult!==1,mult};
@@ -1496,7 +1554,10 @@
     {id:"kling-v3",label:"Kling 3.0",note:"strong motion and image-to-video, up to 4K, first+last frame"},
     {id:"kling-o3",label:"Kling O3",note:"character reference shots (up to 4 reference images)"},
     {id:"magi-2",label:"MAGI-2",note:"1080p with native audio, 4–30s, flat $0.08/s, up to 10 reference images"},
-    {id:"minimax-h3",label:"MiniMax H3",note:"native audio, 768p or 2K, 4–15s, up to 9 reference images"}
+    {id:"minimax-h3",label:"MiniMax H3",note:"native audio, 768p or 2K, 4–15s, up to 9 reference images"},
+    {id:"muse-video-2",label:"Muse Video 2",note:"Meta · native audio, 720p, 4–30s, $0.072/s, up to 20 reference images"},
+    {id:"happy-wan",label:"Happy Wan 1.0",note:"Alibaba · native audio, up to 1080p, 2–45s (longest single clips), up to 50 reference images"},
+    {id:"happy-wan-prime",label:"Happy Wan 1.0 Prime",note:"Alibaba · top-quality tier, native audio, up to 1080p, 2–45s, up to 50 reference images"}
   ];
   async function engineGenerate(modelId,o){
     const m=MODELS.find(x=>x.id===modelId);
@@ -1525,11 +1586,16 @@
       const use=refs.slice(0,max);
       body.image_urls=use.map(x=>x.url);
       const kling=modelId.indexOf("kling")===0;
-      const tags=use.map((x,i)=>`${kling?`<<<image_${i+1}>>>`:`@image${i+1}`} is ${x.name||"a character"} — keep their appearance exactly consistent.`).join(" ");
+      // each model family names its references differently
+      const tag=i=>kling?`<<<image_${i+1}>>>`:/^happy-wan/.test(modelId)?`Image ${i+1}`:modelId==="muse-video-2"?`@Image${i+1}`:`@image${i+1}`;
+      const tags=use.map((x,i)=>`${tag(i)} is ${x.name||"a character"} — keep their appearance exactly consistent.`).join(" ");
       prompt=tags+" "+prompt;
     }else if(mode==="image"){
       if(inp("image_start")){body.image_start=single;if(o.endImage&&inp("image_end"))body.image_end=o.endImage}
-      else{body.image_urls=o.endImage?[single,o.endImage]:[single]}
+      else{
+        const cap=(inp("image_urls")||{max:2}).max; // Muse Video 2 takes exactly one image (no last frame)
+        body.image_urls=(o.endImage&&cap>1)?[single,o.endImage]:[single];
+      }
     }
     body.prompt=prompt.slice(0,r.pmax||2500);
     const res=await api("/v1/videos/generations",{method:"POST",body:JSON.stringify(body)});
